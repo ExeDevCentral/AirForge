@@ -59,7 +59,7 @@ jobs:
           fi
 
           if grep -qE "^(_Última revisión:|<!-- Última revisión:)" README.md; then
-            sed -i -E "s|^(_Última revisión:|<!-- Última revisión:).*|${STAMP}|" README.md
+            sed -i -E "s#^(_Última revisión:|<!-- Última revisión:).*#${STAMP}#" README.md
           else
             printf '\n%s\n' "$STAMP" >> README.md
           fi
