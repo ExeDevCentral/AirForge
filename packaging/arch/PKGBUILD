@@ -9,7 +9,7 @@ license=('GPL-2.0-only')
 depends=('dkms' 'networkmanager' 'bash')
 optdepends=('qrencode: terminal QR pairing (baliza qr)')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('SKIP') # replace with the real checksum when v1.3.0 is tagged
+sha256sums=('ea64f4e0062591c228f87310c07f22ddc7f81050da5860be129576bdda9102a7')
 
 package() {
     cd "AirForge-$pkgver"
