@@ -8,7 +8,7 @@
 
 set -eo pipefail
 
-VERSION="1.2.0"
+VERSION="1.3.0"
 CON_NAME="Hotspot"
 IFACE="${BALIZA_IFACE:-}" # autodetectada en runtime si está vacía (ver detect_iface)
 SRC_DIR="${BALIZA_SRC_DIR:-${AIRFORGE_SRC_DIR:-$HOME/.local/share/rtl8188eus}}"

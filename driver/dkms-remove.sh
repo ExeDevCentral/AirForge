@@ -7,7 +7,7 @@ if [[ $EUID -ne 0 ]]; then
 fi
 
 DRV_NAME="baliza-rtl8188eus"
-DRV_VERSION="1.2.0"
+DRV_VERSION="1.3.0"
 
 echo "Removiendo módulo DKMS: ${DRV_NAME}/${DRV_VERSION}..."
 

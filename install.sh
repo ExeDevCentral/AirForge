@@ -52,7 +52,7 @@ cat <<'BANNER'
   / __  / __ `/ / /_  / / __ `/
  / /_/ / /_/ / / / / /_/ /_/ /
 /_____/\__,_/_/_/ /___/\__,_/
-     BALIZA INSTALADOR v1.2.0
+     BALIZA INSTALADOR v1.3.0
 BANNER
 echo -e "${RESET}"
 

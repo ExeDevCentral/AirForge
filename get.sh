@@ -2,7 +2,7 @@
 # Instalación en una línea:
 #   curl -fsSL https://raw.githubusercontent.com/ExeDevCentral/AirForge/main/get.sh | bash
 # Clona el repo en un directorio temporal, ejecuta install.sh (pide sudo) y limpia.
-# Para fijar una versión: BALIZA_REF=v1.2.0 ... | bash
+# Para fijar una versión: BALIZA_REF=v1.3.0 ... | bash
 set -euo pipefail
 
 REPO="https://github.com/ExeDevCentral/AirForge.git"

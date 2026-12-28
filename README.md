@@ -1,7 +1,7 @@
 # Baliza 📡 Linux 802.11 AP Engine & Modern RTL8188EUS Kernel Port
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Baliza-v1.2.0-00d4ff?style=for-the-badge&logo=wifi&logoColor=white" alt="Version">
+  <img src="https://img.shields.io/badge/Baliza-v1.3.0-00d4ff?style=for-the-badge&logo=wifi&logoColor=white" alt="Version">
   <img src="https://img.shields.io/badge/Kernel_Tested-7.2.14--arch1--1-34d399?style=for-the-badge&logo=linux&logoColor=white" alt="Kernel">
   <img src="https://img.shields.io/badge/License-GPL--2.0-f59e0b?style=for-the-badge" alt="License">
   <img src="https://img.shields.io/badge/Hardware-RTL8188EUS_%5B0bda%3A8179%5D-ec4899?style=for-the-badge" alt="Hardware">
