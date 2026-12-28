@@ -29,3 +29,8 @@ Upstream base tree: [aircrack-ng/rtl8188eus](https://github.com/aircrack-ng/rtl8
 - **Subsystem**: Core String Utilities (`<linux/string.h>`)
 - **Affects**: Linux Kernel >= 7.2.0
 - **Rationale**: Eliminates compile warnings/errors regarding deprecated bounded string copies (`strncpy`) by mapping to `strscpy`.
+
+### `0005-cfg80211-connect-result-null-bssid-fix.patch`
+- **Subsystem**: Wireless Configuration (`rtw_cfg80211_indicate_disconnect`)
+- **Affects**: Linux Kernel >= 7.3.x
+- **Rationale**: Passing `reason = 0` (`WLAN_STATUS_SUCCESS`) alongside `bssid = NULL` into `cfg80211_connect_result()` triggers a kernel NULL pointer dereference inside `__cfg80211_connect_result()`, killing `cfg80211_event_work` with IRQs disabled and deadlocking NetworkManager / Wi-Fi. Always reports `WLAN_STATUS_UNSPECIFIED_FAILURE` when aborting an in-progress connection.
