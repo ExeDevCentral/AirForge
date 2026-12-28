@@ -31,7 +31,7 @@ jobs:
 
       - name: Secret hygiene (no shared default credentials)
         run: |
-          if grep -rnE 'Central1985|ConexionSegura2026' bin install.sh config; then
+          if grep -rnE 'Central[1]985|Conexion[S]egura2026' bin install.sh config; then
             echo "Hardcoded default credential found" >&2; exit 1
           fi
 

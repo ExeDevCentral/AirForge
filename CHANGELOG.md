@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Security
-- Removed shared default credentials (`Central1985` CLI fallback, `ConexionSegura2026!` installer default); installer now generates a unique WPA2 passphrase.
+- Removed shared default credentials (CLI fallback password and installer default password); installer now generates a unique WPA2 passphrase.
 - `status`/`qr` mask the passphrase unless `--show-secret`; `config` accepts the passphrase via no-echo prompt or `BALIZA_PSK`.
 
 ### Added

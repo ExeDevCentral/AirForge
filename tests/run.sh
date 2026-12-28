@@ -54,7 +54,7 @@ assert_fail "channel 14" validate_channel 14
 assert_fail "channel text" validate_channel "six"
 
 # --- Regression: no shared default credentials anywhere ----------------------
-assert_fail "no hardcoded fallback psk in CLI" grep -rnE 'Central1985|ConexionSegura2026' "$ROOT/bin" "$ROOT/install.sh"
+assert_fail "no hardcoded fallback psk in CLI" grep -rnE 'Central[1]985|Conexion[S]egura2026' "$ROOT/bin" "$ROOT/install.sh"
 
 # --- CLI: config rejects invalid input before touching NetworkManager --------
 STUB="$(mktemp -d)"

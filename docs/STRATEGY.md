@@ -58,7 +58,7 @@ Referencia de orden de magnitud (ilustrativa, no promesa): con múltiplos habitu
 
 ## 6. Qué cambió en esta rama (Fase 0)
 
-- **Eliminadas contraseñas por defecto compartidas** (`Central1985` como *fallback* en CLI y `ConexionSegura2026!` en el instalador). El instalador ahora genera una clave única por instalación.
+- **Eliminadas contraseñas por defecto compartidas** (un *fallback* en la CLI y un valor fijo en el instalador). El instalador ahora genera una clave única por instalación.
 - `baliza status` / `qr` **enmascaran** la clave salvo `--show-secret`.
 - `baliza config` valida SSID (1-32 bytes), clave WPA2 (8-63 ASCII) y canal (1-13) y puede leer la clave sin eco (`-` o `BALIZA_PSK`) para no dejarla en el historial.
 - Payload QR con **escape** de caracteres reservados (`\ ; , : "`).
