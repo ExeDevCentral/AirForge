@@ -3,7 +3,7 @@
 # Baliza 📡 Automated System Uninstaller
 # Author: Exequiel Echevarria <exemetal@hotmail.com> (ExeDevCentral)
 # License: GNU General Public License v2.0 (GPL-2.0)
-# Repository: https://github.com/ExeDevCentral/Baliza
+# Repository: https://github.com/ExeDevCentral/AirForge
 # ==============================================================================
 
 set -eo pipefail

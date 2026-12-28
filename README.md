@@ -74,8 +74,8 @@ flowchart TD
 Baliza incluye un instalador automatizado compatible con **Arch Linux, EndeavourOS, Debian, Ubuntu, Fedora y Raspberry Pi OS**:
 
 ```bash
-git clone https://github.com/ExeDevCentral/Baliza.git
-cd Baliza
+git clone https://github.com/ExeDevCentral/AirForge.git
+cd AirForge
 sudo ./install.sh
 ```
 
@@ -96,7 +96,9 @@ baliza qr                  # Renderiza el código QR para emparejamiento móvil 
 baliza monitor             # Monitor dinámico en vivo con tasa de transferencia y clientes (refresco cada 2s)
 baliza clients             # Tabla de estaciones asociadas (IP, MAC y hostname)
 baliza traffic             # Estadísticas acumuladas de transferencia RX/TX (MB y paquetes)
-baliza config "SSID" "PW"  # Modifica interactivamente el nombre de red y la clave WPA2
+baliza config "SSID" [-]   # Cambia SSID/clave WPA2 (clave por prompt sin eco; validada 8-63 ASCII, canal 1-13)
+baliza clients --json      # Salida JSON para integraciones (base de la API del agente)
+baliza status --show-secret # Revela la clave (por defecto se muestra enmascarada)
 baliza on                  # Inicia la transmisión del AP y el enrutamiento NAT
 baliza off                 # Detiene el punto de acceso de forma segura
 baliza restart             # Reinicia la interfaz inalámbrica y el ruteo
@@ -117,6 +119,17 @@ baliza qr
 ```
 
 Apuntá la cámara de cualquier teléfono Android o iPhone hacia la terminal para asociarte a la red al instante sin ingresar credenciales manualmente.
+
+---
+
+## 🔐 Seguridad por Defecto
+
+- **Sin contraseñas compartidas:** el instalador genera una clave WPA2 única por instalación y la muestra una sola vez.
+- **Secretos enmascarados:** `status` y `qr` ocultan la clave salvo `--show-secret`.
+- **Entradas validadas** (SSID, clave, canal) antes de tocar NetworkManager.
+- **CI bloqueante:** ShellCheck + tests + escaneo de credenciales hardcodeadas (`bash tests/run.sh`).
+
+Visión de producto y camino a escala: [docs/STRATEGY.md](docs/STRATEGY.md).
 
 ---
 

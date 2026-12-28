@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+- Removed shared default credentials (`Central1985` CLI fallback, `ConexionSegura2026!` installer default); installer now generates a unique WPA2 passphrase.
+- `status`/`qr` mask the passphrase unless `--show-secret`; `config` accepts the passphrase via no-echo prompt or `BALIZA_PSK`.
+
+### Added
+- Input validation (SSID 1-32 bytes, WPA2 PSK 8-63 ASCII, channel 1-13), Wi-Fi QR payload escaping, `--json` for `clients`.
+- `tests/run.sh` unit tests; blocking ShellCheck, test and secret-hygiene jobs in CI.
+- `docs/STRATEGY.md`: product thesis, milestones and risks.
+
 ## [1.2.0] - 2026-10-25
 
 ### Added

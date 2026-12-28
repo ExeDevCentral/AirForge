@@ -3,7 +3,7 @@
 **Autor:** Exequiel Echevarria (`ExeDevCentral`) — Rosario, Argentina  
 **Fecha de informe:** Octubre 2026  
 **Entorno de referencia:** Linux Kernel `7.2.14-arch1-1` (x86_64), EndeavourOS  
-**Repositorio:** [https://github.com/ExeDevCentral/Baliza](https://github.com/ExeDevCentral/Baliza)  
+**Repositorio:** [https://github.com/ExeDevCentral/AirForge](https://github.com/ExeDevCentral/AirForge)  
 **Licencia:** GNU General Public License v2.0 (GPL-2.0)
 
 ---

@@ -3,7 +3,7 @@
 # Baliza 📡 Automated System Installer & Kernel Port Orchestrator
 # Author: Exequiel Echevarria <exemetal@hotmail.com> (ExeDevCentral)
 # License: GNU General Public License v2.0 (GPL-2.0)
-# Repository: https://github.com/ExeDevCentral/Baliza
+# Repository: https://github.com/ExeDevCentral/AirForge
 # ==============================================================================
 
 set -eo pipefail
@@ -114,7 +114,9 @@ if ! nmcli connection show Hotspot &>/dev/null; then
     nmcli connection add type wifi ifname wlan0 con-name Hotspot autoconnect no ssid "Baliza-WiFi"
     nmcli connection modify Hotspot 802-11-wireless.mode ap 802-11-wireless.band bg 802-11-wireless.channel 6
     nmcli connection modify Hotspot 802-11-wireless-security.key-mgmt wpa-psk 802-11-wireless-security.proto rsn 802-11-wireless-security.pairwise ccmp 802-11-wireless-security.group ccmp
-    nmcli connection modify Hotspot 802-11-wireless-security.psk "ConexionSegura2026!"
+    # Unique per-install passphrase (never a shared default): 16 chars from a 62-symbol alphabet.
+    GENERATED_PSK="$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 16 || true)"
+    nmcli connection modify Hotspot 802-11-wireless-security.psk "$GENERATED_PSK"
     nmcli connection modify Hotspot ipv4.method shared
 fi
 
@@ -130,3 +132,9 @@ echo -e "  ${BOLD}${CYAN}baliza qr${RESET}         -> Ver código QR para conect
 echo -e "  ${BOLD}${CYAN}baliza monitor${RESET}    -> Monitor dinámico en vivo"
 echo -e "  ${BOLD}${CYAN}baliza help${RESET}       -> Ver todos los comandos disponibles"
 echo ""
+if [ -n "${GENERATED_PSK:-}" ]; then
+    echo -e "${BOLD}${YELLOW}Contraseña WPA2 generada para esta instalación (se muestra una sola vez):${RESET}"
+    echo -e "  ${BOLD}${GENERATED_PSK}${RESET}"
+    echo -e "Cambiala con: ${BOLD}baliza config <ssid>${RESET}  |  Verla de nuevo: ${BOLD}baliza status --show-secret${RESET}"
+    echo ""
+fi
