@@ -63,4 +63,7 @@ Referencia de orden de magnitud (ilustrativa, no promesa): con múltiplos habitu
 - `baliza config` valida SSID (1-32 bytes), clave WPA2 (8-63 ASCII) y canal (1-13) y puede leer la clave sin eco (`-` o `BALIZA_PSK`) para no dejarla en el historial.
 - Payload QR con **escape** de caracteres reservados (`\ ; , : "`).
 - Salida `--json` para `clients` (base de la API del agente).
+- **Verificado**: el driver compila contra el kernel local `7.3.11-arch1-2` (módulo `8188eu.ko` generado, 16 s).
+- `.github/workflows/kernel-matrix.yml`: build semanal y por PR contra headers de Ubuntu, Arch y Fedora (inicio de la Fase 1).
+- `packaging/arch/PKGBUILD`: paquete DKMS para Arch (inicio de la Fase 2).
 - `tests/run.sh` (26 aserciones) + CI con **ShellCheck bloqueante** y verificación de higiene de secretos.

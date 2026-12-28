@@ -1,0 +1,56 @@
+name: Kernel Compatibility Matrix
+
+# Builds the 8188eu module against several kernel header sets.
+# Failures here mean a new kernel broke the driver: that is the product's core signal.
+on:
+  push:
+    branches: [main, master]
+    paths: ['driver/**', 'patches/**', '.github/workflows/kernel-matrix.yml']
+  pull_request:
+    paths: ['driver/**', 'patches/**']
+  schedule:
+    - cron: '17 5 * * 1' # weekly: catch new kernel releases early
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build vs ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Ubuntu 24.04 (HWE headers)
+            image: ubuntu:24.04
+            pkgs: "apt-get update -qq && apt-get install -y -qq build-essential bc linux-headers-generic"
+            experimental: false
+          - name: Arch Linux (rolling headers)
+            image: archlinux:latest
+            pkgs: "pacman -Syu --noconfirm base-devel bc linux-headers"
+            experimental: true
+          - name: Fedora (latest kernel-devel)
+            image: fedora:latest
+            pkgs: "dnf install -y make gcc bc kernel-devel"
+            experimental: true
+    container:
+      image: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain and headers
+        run: ${{ matrix.pkgs }}
+      - name: Build module
+        run: |
+          set -e
+          KVER="$(ls /lib/modules | sort -V | tail -n1)"
+          echo "Building against kernel headers: $KVER"
+          cd driver
+          make -j"$(nproc)" KVER="$KVER" KSRC="/lib/modules/$KVER/build" 2>&1 | tee build.log
+          test -f 8188eu.ko
+          modinfo ./8188eu.ko | head -5
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-${{ strategy.job-index }}
+          path: driver/build.log
