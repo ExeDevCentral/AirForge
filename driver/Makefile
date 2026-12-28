@@ -32,6 +32,15 @@ endif
 
 ccflags-y += -I$(src)/include -I$(srctree)/$(src)/include -Iinclude
 
+# Feature probe: some distro kernels (e.g. Ubuntu 24.04 HWE 6.8) backport the
+# net_device argument of cfg80211_ops.set_monitor_channel before upstream 6.13.
+RTW_CFG80211_H := $(firstword $(wildcard $(srctree)/include/net/cfg80211.h $(KSRC)/include/net/cfg80211.h))
+ifneq ($(RTW_CFG80211_H),)
+ifneq ($(shell awk '/[*]set_monitor_channel/{f=1} f&&/net_device/{print "y"; exit} f&&/;/{exit}' $(RTW_CFG80211_H) 2>/dev/null),)
+ccflags-y += -DRTW_SET_MONITOR_CHANNEL_NETDEV
+endif
+endif
+
 EXTRA_LDFLAGS += --strip-debug
 
 CONFIG_AUTOCFG_CP = n

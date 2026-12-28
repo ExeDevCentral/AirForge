@@ -1,0 +1,25 @@
+# Maintainer: Exequiel Echevarria <exemetal@hotmail.com>
+pkgname=baliza-dkms
+pkgver=1.3.0
+pkgrel=1
+pkgdesc="Linux 802.11 AP engine and RTL8188EUS (8188eu) DKMS driver patched for kernels 6.x/7.x"
+arch=('any')
+url="https://github.com/ExeDevCentral/AirForge"
+license=('GPL-2.0-only')
+depends=('dkms' 'networkmanager' 'bash')
+optdepends=('qrencode: terminal QR pairing (baliza qr)')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP') # replace with the real checksum when v1.3.0 is tagged
+
+package() {
+    cd "AirForge-$pkgver"
+    install -dm755 "$pkgdir/usr/src/baliza-rtl8188eus-$pkgver"
+    cp -a driver/. "$pkgdir/usr/src/baliza-rtl8188eus-$pkgver/"
+    install -Dm755 bin/baliza "$pkgdir/usr/bin/baliza"
+    ln -s baliza "$pkgdir/usr/bin/airforge"
+    ln -s baliza "$pkgdir/usr/bin/hotspot"
+    install -Dm644 config/8188eu.conf "$pkgdir/etc/modprobe.d/8188eu.conf"
+    install -Dm644 config/blacklist-rtl8xxxu.conf "$pkgdir/etc/modprobe.d/blacklist-rtl8xxxu.conf"
+    install -Dm644 config/99-ip-forward.conf "$pkgdir/etc/sysctl.d/99-ip-forward.conf"
+    install -Dm644 config/baliza.service "$pkgdir/usr/lib/systemd/system/baliza.service"
+}

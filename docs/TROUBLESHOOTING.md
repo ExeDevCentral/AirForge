@@ -14,7 +14,7 @@ Common issues and solutions when deploying Wi-Fi Hotspots with Realtek USB dongl
   2. If the phone still doesn't show it automatically, choose **"Add Network Manually"** in your phone Wi-Fi settings:
      - Name (SSID): `Red-Exeq-WiFi` (or configured SSID)
      - Security: `WPA/WPA2-Personal`
-     - Password: `Central1985` (or configured passphrase)
+     - Password: tu passphrase configurada (`baliza status --show-secret`)
   3. Or scan the instant pairing QR code directly via `baliza qr`.
 
 ---

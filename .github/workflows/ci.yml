@@ -18,15 +18,23 @@ jobs:
         run: |
           bash -n bin/baliza
           bash -n install.sh
+          bash -n get.sh
           bash -n uninstall.sh
           echo "All shell scripts passed syntax validation."
 
-      - name: Run ShellCheck Linting
-        uses: ludeeus/action-shellcheck@master
-        with:
-          scandir: './bin'
-          additional_files: 'install.sh uninstall.sh'
-        continue-on-error: true
+      - name: ShellCheck (blocking)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
+          shellcheck -x -S warning bin/baliza install.sh uninstall.sh get.sh tests/run.sh
+
+      - name: Unit tests
+        run: bash tests/run.sh
+
+      - name: Secret hygiene (no shared default credentials)
+        run: |
+          if grep -rnE 'Central[1]985|Conexion[S]egura2026' bin install.sh config; then
+            echo "Hardcoded default credential found" >&2; exit 1
+          fi
 
       - name: Verify Config Files & Service Units
         run: |

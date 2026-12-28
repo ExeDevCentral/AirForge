@@ -1,7 +1,7 @@
 # Baliza 📡 Linux 802.11 AP Engine & Modern RTL8188EUS Kernel Port
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Baliza-v1.2.0-00d4ff?style=for-the-badge&logo=wifi&logoColor=white" alt="Version">
+  <img src="https://img.shields.io/badge/Baliza-v1.3.0-00d4ff?style=for-the-badge&logo=wifi&logoColor=white" alt="Version">
   <img src="https://img.shields.io/badge/Kernel_Tested-7.2.14--arch1--1-34d399?style=for-the-badge&logo=linux&logoColor=white" alt="Kernel">
   <img src="https://img.shields.io/badge/License-GPL--2.0-f59e0b?style=for-the-badge" alt="License">
   <img src="https://img.shields.io/badge/Hardware-RTL8188EUS_%5B0bda%3A8179%5D-ec4899?style=for-the-badge" alt="Hardware">
@@ -71,20 +71,23 @@ flowchart TD
 
 ## 🚀 Instalación y Puesta en Marcha
 
-Baliza incluye un instalador automatizado compatible con **Arch Linux, EndeavourOS, Debian, Ubuntu, Fedora y Raspberry Pi OS**:
+Un solo comando. Funciona con **Arch/EndeavourOS, Debian/Ubuntu/Raspberry Pi OS y Fedora**:
 
 ```bash
-git clone https://github.com/ExeDevCentral/Baliza.git
-cd Baliza
-sudo ./install.sh
+curl -fsSL https://raw.githubusercontent.com/ExeDevCentral/AirForge/main/get.sh | bash
+# o, revisando el código antes:
+git clone https://github.com/ExeDevCentral/AirForge.git && cd AirForge && ./install.sh
 ```
 
-### Operaciones ejecutadas por el instalador:
-1. Comprueba e instala dependencias de compilación (`base-devel`, `dkms`, `networkmanager`, `qrencode`).
-2. Configura `/etc/modprobe.d/` para bloquear `rtl8xxxu` y desactivar los modos de bajo consumo del `8188eu`.
-3. Compila el driver inalámbrico contra las cabeceras de tu kernel actual e instala el módulo `.ko`.
-4. Instala el comando `baliza` en `/usr/local/bin/` (junto con alias de compatibilidad `airforge` y `hotspot`).
-5. Habilita el reenvío IPv4 (`net.ipv4.ip_forward = 1`) y configura el servicio systemd.
+Al terminar, la red ya está transmitiendo y el **QR de conexión aparece en pantalla**. Si algo falla: `baliza doctor --fix`.
+
+### Qué hace el instalador (idempotente, con log en `/var/log/baliza-install.log`):
+1. Se auto-eleva con `sudo` e instala dependencias **y los headers del kernel en ejecución** (detecta `linux`, `linux-lts`, `linux-zen`…).
+2. Bloquea `rtl8xxxu` y desactiva el ahorro de energía USB del `8188eu`.
+3. Registra el driver en **DKMS**: se recompila solo en cada actualización de kernel (con respaldo manual si DKMS falla).
+4. Instala `baliza` (+ alias `airforge`, `hotspot`) y el servicio systemd.
+5. **Detecta la interfaz Wi-Fi sola** (`wlan0`, `wlx<mac>`, `wlp…`), crea la red con SSID y clave únicos y la activa.
+6. Si el adaptador no está enchufado, termina igual y `baliza on` completa la configuración cuando lo conectes.
 
 ---
 
@@ -96,10 +99,14 @@ baliza qr                  # Renderiza el código QR para emparejamiento móvil 
 baliza monitor             # Monitor dinámico en vivo con tasa de transferencia y clientes (refresco cada 2s)
 baliza clients             # Tabla de estaciones asociadas (IP, MAC y hostname)
 baliza traffic             # Estadísticas acumuladas de transferencia RX/TX (MB y paquetes)
-baliza config "SSID" "PW"  # Modifica interactivamente el nombre de red y la clave WPA2
+baliza config "SSID" [-]   # Cambia SSID/clave WPA2 (clave por prompt sin eco; validada 8-63 ASCII, canal 1-13)
+baliza clients --json      # Salida JSON para integraciones (base de la API del agente)
+baliza status --show-secret # Revela la clave (por defecto se muestra enmascarada)
 baliza on                  # Inicia la transmisión del AP y el enrutamiento NAT
 baliza off                 # Detiene el punto de acceso de forma segura
 baliza restart             # Reinicia la interfaz inalámbrica y el ruteo
+baliza doctor [--fix]      # Diagnostica y repara driver, interfaz, NetworkManager y perfil
+baliza setup               # Primer uso manual: driver + red con clave única
 baliza rebuild             # Recompila e instala el módulo tras una actualización de kernel
 baliza service [action]    # Administra el daemon systemd (enable | disable | status | start | stop)
 ```
@@ -117,6 +124,17 @@ baliza qr
 ```
 
 Apuntá la cámara de cualquier teléfono Android o iPhone hacia la terminal para asociarte a la red al instante sin ingresar credenciales manualmente.
+
+---
+
+## 🔐 Seguridad por Defecto
+
+- **Sin contraseñas compartidas:** el instalador genera una clave WPA2 única por instalación y la muestra una sola vez.
+- **Secretos enmascarados:** `status` y `qr` ocultan la clave salvo `--show-secret`.
+- **Entradas validadas** (SSID, clave, canal) antes de tocar NetworkManager.
+- **CI bloqueante:** ShellCheck + tests + escaneo de credenciales hardcodeadas (`bash tests/run.sh`).
+
+Visión de producto y camino a escala: [docs/STRATEGY.md](docs/STRATEGY.md).
 
 ---
 

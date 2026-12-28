@@ -11,7 +11,7 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DRV_NAME="baliza-rtl8188eus"
 MOD_NAME="8188eu"
-DRV_VERSION="1.2.0"
+DRV_VERSION="1.3.0"
 SRC_DEST="/usr/src/${DRV_NAME}-${DRV_VERSION}"
 
 echo "Registrando módulo en DKMS: ${DRV_NAME}/${DRV_VERSION}..."
