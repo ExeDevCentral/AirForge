@@ -42,10 +42,17 @@ jobs:
       - name: Build module
         run: |
           set -e
-          KVER="$(ls /lib/modules | sort -V | tail -n1)"
-          echo "Building against kernel headers: $KVER"
+          # Debian/Arch: /lib/modules/<ver>/build. Fedora: only kernel-devel in /usr/src/kernels/<ver>.
+          if ls -d /lib/modules/*/build >/dev/null 2>&1; then
+            KSRC="$(ls -d /lib/modules/*/build | sort -V | tail -n1)"
+            KVER="$(basename "$(dirname "$KSRC")")"
+          else
+            KSRC="$(ls -d /usr/src/kernels/* | sort -V | tail -n1)"
+            KVER="$(basename "$KSRC")"
+          fi
+          echo "Building against kernel headers: $KVER ($KSRC)"
           cd driver
-          make -j"$(nproc)" KVER="$KVER" KSRC="/lib/modules/$KVER/build" 2>&1 | tee build.log
+          make -j"$(nproc)" KVER="$KVER" KSRC="$KSRC" 2>&1 | tee build.log
           test -f 8188eu.ko
           modinfo ./8188eu.ko | head -5
       - name: Upload build log

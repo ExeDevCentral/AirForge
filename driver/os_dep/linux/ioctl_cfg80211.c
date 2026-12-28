@@ -5761,7 +5761,9 @@ static int	cfg80211_rtw_set_channel(struct wiphy *wiphy
 }
 
 static int cfg80211_rtw_set_monitor_channel(struct wiphy *wiphy
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 13, 0))
+/* RTW_SET_MONITOR_CHANNEL_NETDEV: set by the Makefile when the kernel headers
+ * declare the net_device argument (distro kernels backport it before 6.13). */
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 13, 0)) || defined(RTW_SET_MONITOR_CHANNEL_NETDEV)
         , struct net_device *dev
 #endif
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 8, 0))
