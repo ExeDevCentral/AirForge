@@ -10,9 +10,10 @@ set -eo pipefail
 
 VERSION="1.2.0"
 CON_NAME="Hotspot"
-IFACE="wlan0"
+IFACE="${BALIZA_IFACE:-}" # autodetectada en runtime si está vacía (ver detect_iface)
 SRC_DIR="${BALIZA_SRC_DIR:-${AIRFORGE_SRC_DIR:-$HOME/.local/share/rtl8188eus}}"
 CLI_NAME="$(basename "$0")"
+DKMS_NAME="baliza-rtl8188eus"
 JSON_OUTPUT=0
 SHOW_SECRET=0
 
@@ -104,6 +105,188 @@ read_psk_interactive() {
     printf '%s' "$first"
 }
 
+# ------------------------------------------------------------------------------
+# Autodetección y auto-reparación ("funciona al primer click")
+# ------------------------------------------------------------------------------
+
+# Ejecuta un comando como root: directo, pkexec (si hay sesión gráfica) o sudo.
+run_root() {
+    if [ "$EUID" -eq 0 ]; then
+        "$@"
+    elif command -v pkexec &>/dev/null && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+        pkexec "$@"
+    else
+        sudo "$@"
+    fi
+}
+
+# Imprime el nombre de la interfaz Wi-Fi a usar (wlan0, wlx<mac>, wlp…).
+# Prioridad: driver 8188eu > rtl8xxxu > cualquier otra interfaz inalámbrica.
+# BALIZA_SYSFS permite apuntar a un árbol falso en los tests.
+detect_iface() {
+    local root="${BALIZA_SYSFS:-/sys}/class/net" d name drv
+    local p1="" p2="" p3=""
+    for d in "$root"/*; do
+        { [ -d "$d/wireless" ] || [ -d "$d/phy80211" ]; } || continue
+        name="${d##*/}"
+        drv="$(basename "$(readlink -f "$d/device/driver" 2>/dev/null)" 2>/dev/null || true)"
+        case "$drv" in
+            8188eu | r8188eu) p1="${p1:-$name}" ;;
+            rtl8xxxu) p2="${p2:-$name}" ;;
+            *) p3="${p3:-$name}" ;;
+        esac
+    done
+    local found="${p1:-${p2:-$p3}}"
+    [ -n "$found" ] || return 1
+    printf '%s' "$found"
+}
+
+# Fija IFACE: variable de entorno > detección en vivo > wlan0.
+resolve_iface() {
+    if [ -z "$IFACE" ]; then
+        IFACE="$(detect_iface 2>/dev/null || true)"
+    fi
+    IFACE="${IFACE:-wlan0}"
+    [[ "$IFACE" =~ ^[A-Za-z0-9_.:-]{1,15}$ ]] || {
+        echo -e "${RED}Nombre de interfaz inválido: $IFACE${RESET}" >&2
+        return 1
+    }
+}
+
+# Clave WPA2 aleatoria de 16 caracteres alfanuméricos.
+generate_psk() {
+    LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 16 || true
+}
+
+adapter_present() {
+    local v
+    for v in /sys/bus/usb/devices/*/idVendor; do
+        [ -r "$v" ] || continue
+        if [ "$(cat "$v")" = "0bda" ] && [ "$(cat "${v%idVendor}idProduct" 2>/dev/null)" = "8179" ]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+module_loaded() { grep -q "^$1 " /proc/modules 2>/dev/null; }
+
+# Deja cargado 8188eu y descargado rtl8xxxu (idempotente).
+ensure_driver() {
+    if module_loaded rtl8xxxu; then
+        echo -e "${YELLOW}Descargando rtl8xxxu (conflicto con 8188eu)...${RESET}"
+        run_root modprobe -r rtl8xxxu 2>/dev/null || true
+    fi
+    if ! module_loaded 8188eu; then
+        echo -e "${YELLOW}Cargando módulo 8188eu...${RESET}"
+        run_root modprobe 8188eu || {
+            echo -e "${RED}No se pudo cargar 8188eu. Probá: ${CLI_NAME} rebuild${RESET}" >&2
+            return 1
+        }
+    fi
+}
+
+# Crea el perfil de hotspot si falta (clave única, mostrada una sola vez) y
+# repara el enlace a la interfaz si cambió su nombre.
+ensure_profile() {
+    if nmcli connection show "$CON_NAME" &>/dev/null; then
+        local bound
+        bound="$(nmcli -g connection.interface-name connection show "$CON_NAME" 2>/dev/null || true)"
+        if [ "$bound" != "$IFACE" ]; then
+            echo -e "${YELLOW}Reenlazando perfil '${CON_NAME}' a ${IFACE} (antes: ${bound:-ninguna})...${RESET}"
+            run_root nmcli connection modify "$CON_NAME" connection.interface-name "$IFACE"
+        fi
+        return 0
+    fi
+
+    local psk ssid
+    psk="$(generate_psk)"
+    ssid="Baliza-$(LC_ALL=C tr -dc 'A-F0-9' </dev/urandom | head -c 4 || true)"
+    echo -e "${CYAN}Creando perfil '${CON_NAME}' en ${IFACE}...${RESET}"
+    run_root nmcli connection add type wifi ifname "$IFACE" con-name "$CON_NAME" \
+        autoconnect no ssid "$ssid" \
+        802-11-wireless.mode ap 802-11-wireless.band bg 802-11-wireless.channel 6 \
+        802-11-wireless-security.key-mgmt wpa-psk 802-11-wireless-security.proto rsn \
+        802-11-wireless-security.pairwise ccmp 802-11-wireless-security.group ccmp \
+        802-11-wireless-security.psk "$psk" ipv4.method shared >/dev/null
+    echo -e "${BOLD}Red creada:${RESET} ${GREEN}${ssid}${RESET}  ${BOLD}Clave (se muestra una sola vez):${RESET} ${YELLOW}${psk}${RESET}"
+}
+
+DOC_FAILS=0
+DOC_WARNS=0
+doc_ok() { echo -e "  ${GREEN}✓${RESET} $1"; }
+doc_warn() { echo -e "  ${YELLOW}▲${RESET} $1"; DOC_WARNS=$((DOC_WARNS + 1)); }
+doc_bad() { echo -e "  ${RED}✖${RESET} $1"; DOC_FAILS=$((DOC_FAILS + 1)); }
+
+# Diagnóstico de todo lo que impide que el AP funcione. Con --fix lo repara.
+cmd_doctor() {
+    local fix=0
+    [ "${1:-}" = "--fix" ] && fix=1
+    DOC_FAILS=0
+    DOC_WARNS=0
+    echo -e "${BOLD}${BLUE}=== BALIZA DOCTOR ===${RESET} ${DIM}(--fix para reparar automáticamente)${RESET}"
+
+    if adapter_present; then doc_ok "Adaptador RTL8188EUS (0bda:8179) detectado"; else doc_warn "No se ve el adaptador 0bda:8179: conectalo o probá otro puerto USB"; fi
+
+    if module_loaded rtl8xxxu; then
+        doc_bad "rtl8xxxu cargado (no soporta balizas AP)"
+        [ "$fix" -eq 1 ] && ensure_driver
+    fi
+    if module_loaded 8188eu; then
+        doc_ok "Módulo 8188eu cargado"
+    else
+        doc_bad "Módulo 8188eu no cargado"
+        [ "$fix" -eq 1 ] && ensure_driver
+    fi
+
+    local found
+    if found="$(detect_iface 2>/dev/null)"; then doc_ok "Interfaz Wi-Fi: ${found}"; else doc_bad "No hay interfaz Wi-Fi (¿driver o adaptador?)"; fi
+
+    if command -v systemctl &>/dev/null && systemctl is-active --quiet NetworkManager; then
+        doc_ok "NetworkManager activo"
+    else
+        doc_bad "NetworkManager inactivo"
+        [ "$fix" -eq 1 ] && run_root systemctl enable --now NetworkManager
+    fi
+
+    if nmcli connection show "$CON_NAME" &>/dev/null; then
+        doc_ok "Perfil '${CON_NAME}' existe"
+    else
+        doc_bad "Falta el perfil '${CON_NAME}'"
+    fi
+    if [ "$fix" -eq 1 ] && [ -n "${found:-}" ]; then IFACE="$found"; ensure_profile || true; fi
+
+    if command -v dkms &>/dev/null && grep -q "$DKMS_NAME" <<<"$(dkms status 2>/dev/null)"; then
+        doc_ok "DKMS: se reconstruirá solo en cada actualización de kernel"
+    else
+        doc_warn "Módulo fuera de DKMS: tras actualizar el kernel ejecutá '${CLI_NAME} rebuild'"
+    fi
+
+    echo ""
+    if [ "$DOC_FAILS" -eq 0 ]; then
+        echo -e "${GREEN}${BOLD}Todo en orden${RESET} (${DOC_WARNS} aviso(s))."
+    else
+        echo -e "${RED}${BOLD}${DOC_FAILS} problema(s).${RESET} Ejecutá: ${BOLD}${CLI_NAME} doctor --fix${RESET}"
+        return 1
+    fi
+}
+
+# Primer uso: deja todo listo (driver + perfil) en un solo paso.
+cmd_setup() {
+    ensure_driver
+    local waited=0
+    while ! detect_iface &>/dev/null && [ "$waited" -lt 10 ]; do
+        sleep 1
+        waited=$((waited + 1))
+    done
+    IFACE="${BALIZA_IFACE:-$(detect_iface 2>/dev/null || true)}"
+    if [ -z "$IFACE" ]; then
+        echo -e "${YELLOW}No hay interfaz Wi-Fi todavía. Conectá el adaptador USB y ejecutá: ${CLI_NAME} on${RESET}"
+        return 0
+    fi
+    ensure_profile
+}
+
 mostrar_banner() {
     echo -e "${CYAN}${BOLD}"
     cat << "EOF"
@@ -131,6 +314,8 @@ mostrar_ayuda() {
     echo -e "  ${GREEN}traffic${RESET}             Muestra métricas de paquetes y volumen de datos transferidos"
     echo -e "  ${GREEN}monitor${RESET}             Monitor en vivo con refresco dinámico cada 2 segundos"
     echo -e "  ${GREEN}config [ssid] [pw]${RESET}  Modifica el SSID y clave WPA2 (ej: ${CLI_NAME} config MiRed Clave123 6)"
+    echo -e "  ${GREEN}setup${RESET}               Primer uso: carga el driver y crea la red con clave única"
+    echo -e "  ${GREEN}doctor [--fix]${RESET}      Diagnostica (y repara) driver, interfaz, NetworkManager y perfil"
     echo -e "  ${GREEN}rebuild${RESET}             Recompila e instala el módulo para la versión de kernel actual"
     echo -e "  ${GREEN}service [accion]${RESET}    Gestiona el servicio systemd (enable, disable, start, stop, status)"
     echo -e "  ${GREEN}version${RESET}             Muestra la versión instalada de Baliza"
@@ -263,12 +448,15 @@ cmd_qr() {
 
 cmd_on() {
     echo -e "${CYAN}Levantando punto de acceso con Baliza...${RESET}"
-    if ! grep -q "^8188eu " <<<"$(lsmod)"; then
-        echo -e "${YELLOW}Cargando módulo 8188eu en el kernel...${RESET}"
-        pkexec modprobe 8188eu 2>/dev/null || sudo modprobe 8188eu
+    ensure_driver
+    IFACE="${BALIZA_IFACE:-$(detect_iface 2>/dev/null || true)}"
+    if [ -z "$IFACE" ]; then
+        echo -e "${RED}No se encontró ninguna interfaz Wi-Fi. Conectá el adaptador y probá '${CLI_NAME} doctor --fix'.${RESET}" >&2
+        return 1
     fi
+    ensure_profile
     nmcli connection up "$CON_NAME"
-    echo -e "${GREEN}✓ Punto de acceso activo y transmitiendo.${RESET}"
+    echo -e "${GREEN}✓ Punto de acceso activo y transmitiendo en ${IFACE}.${RESET}"
 }
 
 cmd_off() {
@@ -358,61 +546,52 @@ cmd_rebuild() {
     echo -e "${BOLD}${BLUE}=== RECOMPILACIÓN DEL MÓDULO DE KERNEL ===${RESET}"
     echo -e "Kernel objetivo: ${BOLD}$(uname -r)${RESET}"
 
+    if command -v dkms &>/dev/null && grep -q "$DKMS_NAME" <<<"$(dkms status 2>/dev/null)"; then
+        run_root dkms autoinstall -k "$(uname -r)"
+        ensure_driver
+        echo -e "${GREEN}✓ Módulo reconstruido vía DKMS y cargado.${RESET}"
+        return 0
+    fi
+
     if [ ! -d "$SRC_DIR" ]; then
         local repo_driver_dir
         repo_driver_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../driver" 2>/dev/null && pwd || true)"
         if [ -d "$repo_driver_dir" ]; then
             SRC_DIR="$repo_driver_dir"
         else
-            echo -e "${RED}Error: Directorio de código fuente no encontrado en $SRC_DIR${RESET}"
-            exit 1
+            echo -e "${RED}Error: Directorio de código fuente no encontrado en $SRC_DIR${RESET}" >&2
+            return 1
         fi
     fi
 
     echo -e "Compilando en: ${CYAN}$SRC_DIR${RESET}..."
-    cd "$SRC_DIR"
-    make clean >/dev/null 2>&1 || true
-    make -j"$(nproc)"
-
-    if [ ! -f "8188eu.ko" ]; then
-        echo -e "${RED}Error: La compilación no generó 8188eu.ko.${RESET}"
-        exit 1
-    fi
-
-    strip --strip-unneeded 8188eu.ko
-    echo -e "${GREEN}Módulo compilado y optimizado.${RESET}"
-
-    local dest
-    dest="/lib/modules/$(uname -r)/kernel/drivers/net/wireless/"
-    echo -e "Instalando en ${dest}..."
-    pkexec bash -c "mkdir -p '$dest' && install -p -m 644 8188eu.ko '$dest' && depmod -a && modprobe -r rtl8xxxu 2>/dev/null || true; modprobe 8188eu" || sudo bash -c "mkdir -p '$dest' && install -p -m 644 8188eu.ko '$dest' && depmod -a && modprobe -r rtl8xxxu 2>/dev/null || true; modprobe 8188eu"
-
+    (
+        cd "$SRC_DIR"
+        make clean >/dev/null 2>&1 || true
+        make -j"$(nproc)"
+        [ -f 8188eu.ko ] || { echo -e "${RED}Error: la compilación no generó 8188eu.ko.${RESET}" >&2; exit 1; }
+        strip --strip-unneeded 8188eu.ko
+        run_root bash -c 'mkdir -p "$1" && install -p -m 644 "$2" "$1" && depmod -a' _ \
+            "/lib/modules/$(uname -r)/kernel/drivers/net/wireless/" "$PWD/8188eu.ko"
+    )
+    ensure_driver
     echo -e "${GREEN}✓ Driver reinstalado y cargado correctamente en el kernel.${RESET}"
 }
 
 cmd_service() {
-    local action="${1:-status}"
+    local action="${1:-status}" unit="baliza.service"
     case "$action" in
-        enable)
-            pkexec systemctl enable baliza.service 2>/dev/null || sudo systemctl enable baliza.service 2>/dev/null || pkexec systemctl enable airforge.service 2>/dev/null || sudo systemctl enable airforge.service
-            echo -e "${GREEN}✓ Servicio Baliza habilitado para inicio automático en el booteo.${RESET}"
-            ;;
-        disable)
-            pkexec systemctl disable baliza.service 2>/dev/null || sudo systemctl disable baliza.service 2>/dev/null || pkexec systemctl disable airforge.service 2>/dev/null || sudo systemctl disable airforge.service
-            echo -e "${YELLOW}✓ Servicio Baliza deshabilitado del booteo.${RESET}"
-            ;;
-        start)
-            pkexec systemctl start baliza.service 2>/dev/null || sudo systemctl start baliza.service 2>/dev/null || pkexec systemctl start airforge.service 2>/dev/null || sudo systemctl start airforge.service
-            ;;
-        stop)
-            pkexec systemctl stop baliza.service 2>/dev/null || sudo systemctl stop baliza.service 2>/dev/null || pkexec systemctl stop airforge.service 2>/dev/null || sudo systemctl stop airforge.service
+        enable | disable | start | stop)
+            run_root systemctl "$action" "$unit"
+            echo -e "${GREEN}✓ systemctl ${action} ${unit}${RESET}"
             ;;
         status)
-            systemctl status baliza.service 2>/dev/null || systemctl status airforge.service 2>/dev/null || systemctl status hotspot.service --no-pager || true
+            systemctl status "$unit" --no-pager || true
             ;;
         *)
-            echo -e "${RED}Acción de servicio no reconocida: $action${RESET}"
-            echo -e "Opciones: enable | disable | start | stop | status"
+            echo -e "${RED}Acción de servicio no reconocida: $action${RESET}" >&2
+            echo -e "Opciones: enable | disable | start | stop | status" >&2
+            return 1
             ;;
     esac
 }
@@ -428,6 +607,7 @@ main() {
         shift
     done
     set -- "${args[@]}"
+    resolve_iface || return 1
 
     case "${1:-status}" in
         status)
@@ -460,6 +640,17 @@ main() {
             ;;
         rebuild)
             cmd_rebuild
+            ;;
+        doctor)
+            shift
+            cmd_doctor "$@"
+            ;;
+        setup)
+            cmd_setup
+            ;;
+        detect-iface)
+            detect_iface || exit 1
+            echo
             ;;
         service)
             shift

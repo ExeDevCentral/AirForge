@@ -18,13 +18,14 @@ jobs:
         run: |
           bash -n bin/baliza
           bash -n install.sh
+          bash -n get.sh
           bash -n uninstall.sh
           echo "All shell scripts passed syntax validation."
 
       - name: ShellCheck (blocking)
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
-          shellcheck -x -S warning bin/baliza install.sh uninstall.sh tests/run.sh
+          shellcheck -x -S warning bin/baliza install.sh uninstall.sh get.sh tests/run.sh
 
       - name: Unit tests
         run: bash tests/run.sh

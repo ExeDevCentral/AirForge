@@ -36,7 +36,14 @@ rm -f /usr/local/bin/baliza /usr/local/bin/airforge /usr/local/bin/hotspot
 rm -f /etc/modprobe.d/8188eu.conf
 rm -f /etc/modprobe.d/blacklist-rtl8xxxu.conf
 
-# Eliminar módulo instalado
+# Eliminar módulo DKMS
+for v in $(dkms status 2>/dev/null | grep -o 'baliza-rtl8188eus[,/][ ]*[0-9.]*' | sed 's/.*[,/ ]//' | sort -u); do
+    dkms remove -m baliza-rtl8188eus -v "$v" --all 2>/dev/null || true
+    rm -rf "/usr/src/baliza-rtl8188eus-$v"
+done
+rm -f /etc/sysctl.d/99-ip-forward.conf
+
+# Eliminar módulo instalado (instalación manual)
 KERNEL_VER="$(uname -r)"
 rm -f "/lib/modules/$KERNEL_VER/kernel/drivers/net/wireless/8188eu.ko"
 depmod -a

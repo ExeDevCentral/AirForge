@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `status`/`qr` mask the passphrase unless `--show-secret`; `config` accepts the passphrase via no-echo prompt or `BALIZA_PSK`.
 
 ### Added
+- **One-click install**: `get.sh` one-liner, sudo auto-elevation, kernel-headers detection (incl. `linux-lts`/`zen`), DKMS registration, install log, error trap with next step, QR shown on completion.
+- **Interface autodetection** (`wlan0`/`wlx…`/`wlp…`), previously hardcoded to `wlan0`.
+- `baliza doctor [--fix]` and `baliza setup`; `baliza on` self-heals (unloads `rtl8xxxu`, loads `8188eu`, creates/rebinds profile).
 - Input validation (SSID 1-32 bytes, WPA2 PSK 8-63 ASCII, channel 1-13), Wi-Fi QR payload escaping, `--json` for `clients`.
 - `tests/run.sh` unit tests; blocking ShellCheck, test and secret-hygiene jobs in CI.
 - `docs/STRATEGY.md`: product thesis, milestones and risks.

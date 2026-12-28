@@ -71,20 +71,23 @@ flowchart TD
 
 ## 🚀 Instalación y Puesta en Marcha
 
-Baliza incluye un instalador automatizado compatible con **Arch Linux, EndeavourOS, Debian, Ubuntu, Fedora y Raspberry Pi OS**:
+Un solo comando. Funciona con **Arch/EndeavourOS, Debian/Ubuntu/Raspberry Pi OS y Fedora**:
 
 ```bash
-git clone https://github.com/ExeDevCentral/AirForge.git
-cd AirForge
-sudo ./install.sh
+curl -fsSL https://raw.githubusercontent.com/ExeDevCentral/AirForge/main/get.sh | bash
+# o, revisando el código antes:
+git clone https://github.com/ExeDevCentral/AirForge.git && cd AirForge && ./install.sh
 ```
 
-### Operaciones ejecutadas por el instalador:
-1. Comprueba e instala dependencias de compilación (`base-devel`, `dkms`, `networkmanager`, `qrencode`).
-2. Configura `/etc/modprobe.d/` para bloquear `rtl8xxxu` y desactivar los modos de bajo consumo del `8188eu`.
-3. Compila el driver inalámbrico contra las cabeceras de tu kernel actual e instala el módulo `.ko`.
-4. Instala el comando `baliza` en `/usr/local/bin/` (junto con alias de compatibilidad `airforge` y `hotspot`).
-5. Habilita el reenvío IPv4 (`net.ipv4.ip_forward = 1`) y configura el servicio systemd.
+Al terminar, la red ya está transmitiendo y el **QR de conexión aparece en pantalla**. Si algo falla: `baliza doctor --fix`.
+
+### Qué hace el instalador (idempotente, con log en `/var/log/baliza-install.log`):
+1. Se auto-eleva con `sudo` e instala dependencias **y los headers del kernel en ejecución** (detecta `linux`, `linux-lts`, `linux-zen`…).
+2. Bloquea `rtl8xxxu` y desactiva el ahorro de energía USB del `8188eu`.
+3. Registra el driver en **DKMS**: se recompila solo en cada actualización de kernel (con respaldo manual si DKMS falla).
+4. Instala `baliza` (+ alias `airforge`, `hotspot`) y el servicio systemd.
+5. **Detecta la interfaz Wi-Fi sola** (`wlan0`, `wlx<mac>`, `wlp…`), crea la red con SSID y clave únicos y la activa.
+6. Si el adaptador no está enchufado, termina igual y `baliza on` completa la configuración cuando lo conectes.
 
 ---
 
@@ -102,6 +105,8 @@ baliza status --show-secret # Revela la clave (por defecto se muestra enmascarad
 baliza on                  # Inicia la transmisión del AP y el enrutamiento NAT
 baliza off                 # Detiene el punto de acceso de forma segura
 baliza restart             # Reinicia la interfaz inalámbrica y el ruteo
+baliza doctor [--fix]      # Diagnostica y repara driver, interfaz, NetworkManager y perfil
+baliza setup               # Primer uso manual: driver + red con clave única
 baliza rebuild             # Recompila e instala el módulo tras una actualización de kernel
 baliza service [action]    # Administra el daemon systemd (enable | disable | status | start | stop)
 ```
